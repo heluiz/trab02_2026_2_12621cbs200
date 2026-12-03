@@ -797,11 +797,15 @@ testes simulam o teclado e conferem o programa comum, e os que testam o modo
 container ligam a variável eles mesmos. Sem ele, dezenas de testes falham: no
 modo container, a opção 0 pede confirmação, e o teclado simulado fica sem
 respostas. Os testes da web rodam num container
-do Python com o código da pasta (só leitura) e um PostgreSQL temporário, numa
-rede própria (`trab02_2026_2_12621cbs200_testes`), apagados no fim. As
-bibliotecas ficam no volume `trab02_2026_2_12621cbs200_testes_venv`, para a
-segunda vez ser rápida; `docker volume rm trab02_2026_2_12621cbs200_testes_venv`
-o apaga.
+do Python com o código da pasta (só leitura) e um PostgreSQL temporário,
+apagados no fim. O script não cria rede: no servidor compartilhado, as faixas
+de endereços do Docker se esgotam (`all predefined address pools have been
+fully subnetted`). O banco roda sem rede nenhuma (`--network none`), e o
+container dos testes entra no espaço de rede dele e o encontra em `127.0.0.1`;
+assim, o banco de teste fica inalcançável de fora. As bibliotecas são
+instaladas antes, num container na rede padrão do Docker, e ficam no volume
+`trab02_2026_2_12621cbs200_testes_venv`, para a segunda vez ser rápida;
+`docker volume rm trab02_2026_2_12621cbs200_testes_venv` o apaga.
 
 **No seu computador**, com o Python e o Docker:
 

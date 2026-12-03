@@ -56,18 +56,25 @@ def test_scripts_do_servidor_usam_a_porta_e_os_nomes_do_padrao():
     assert f"'{ID}_db_data'" in subir
     verificar = Path("ops/servidor/verificar.sh").read_text(encoding="utf-8")
     assert f"{ID}_terminal" in verificar and str(PORTA) in verificar
-    # O que o testar.sh cria no servidor compartilhado (containers, rede,
-    # banco e volume temporários) leva o identificador, e a imagem é a do
-    # menu.
+    # O que o testar.sh cria no servidor compartilhado (containers, banco e
+    # volume temporários) leva o identificador, e a imagem é a do menu.
     testar = Path("ops/servidor/testar.sh").read_text(encoding="utf-8")
     assert f"ID={ID}\n" in testar
-    sufixos = ("_testes", "_testes_db", "_testes_web", "_testes_terminal")
+    sufixos = ("_testes_db", "_testes_web", "_testes_terminal",
+               "_testes_instalar")
     for sufixo in sufixos:
         assert '"${ID}%s"' % sufixo in testar, sufixo
     assert '"${ID}_testes_venv:/venv"' in testar
     assert '"${ID}_terminal:1.0"' in testar
     for sufixo in (*sufixos, "_testes_venv"):
         assert PADRAO.match(ID + sufixo), sufixo
+    # Nenhuma rede nova: no servidor compartilhado, as faixas de endereços
+    # do Docker se esgotam ("all predefined address pools have been fully
+    # subnetted"). O banco roda sem rede e os testes entram no espaço de
+    # rede dele.
+    assert "network create" not in testar
+    assert "--network none" in testar
+    assert '--network "container:$BANCO"' in testar
 
 
 class _ComTagsDoCompose(yaml.SafeLoader):

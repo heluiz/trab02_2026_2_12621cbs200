@@ -16,6 +16,11 @@ release no GitHub (veja [docs/GIT-FLOW.md](docs/GIT-FLOW.md)).
   para as perguntas, o plano B no notebook e o que fazer se algo der errado.
 
 ### Corrigido
+- `ops/servidor/testar.sh` não cria mais uma rede para os testes da web: no
+  servidor compartilhado, as faixas de endereços do Docker estavam esgotadas
+  (`all predefined address pools have been fully subnetted`). O banco
+  temporário roda sem rede e o container dos testes entra no espaço de rede
+  dele; as bibliotecas são instaladas antes, na rede padrão.
 - README: os comandos de teste usam o ambiente virtual (`.venv`); a cobertura
   do terminal usa `--omit` (sem ele, o relatório soma a interface web e dá
   54%, e não 90%); o pytest do `testes.py` usa `-p no:django`; o banco
