@@ -7,6 +7,24 @@ release no GitHub (veja [docs/GIT-FLOW.md](docs/GIT-FLOW.md)).
 
 ## [Não publicado]
 
+### Adicionado
+- `ops/servidor/testar.sh`: roda no servidor os testes do programa de terminal
+  (dentro da imagem do menu) e os da interface web (com um PostgreSQL
+  temporário), sem mexer no que está no ar.
+- README: seção "Apresentação", com o roteiro da demonstração e os comandos
+  para rodar no servidor a partir de qualquer computador da UFU, os comandos
+  para as perguntas, o plano B no notebook e o que fazer se algo der errado.
+
+### Corrigido
+- README: os comandos de teste usam o ambiente virtual (`.venv`); a cobertura
+  do terminal usa `--omit` (sem ele, o relatório soma a interface web e dá
+  54%, e não 90%); o pytest do `testes.py` usa `-p no:django`; o banco
+  temporário dos testes é apagado junto com o volume (`docker rm -f -v`); os
+  números de testes e de cobertura (125 e 221; 90% e 92%); o registro de hora
+  em hora atual (`uptime_trab02.log`) no roteiro; o `cd` do passo 4 da
+  implantação de 27/10; e a linha `port is already allocated` dos Problemas
+  comuns, que contrariava a seção 2.
+
 ## [1.1.0] - 2026-11-17
 
 Funções que existiam só no programa de terminal passam a existir na web.
