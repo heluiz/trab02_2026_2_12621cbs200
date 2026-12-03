@@ -9,8 +9,13 @@
 # container à parte, só leitura e apagado no fim. O menu no ar não muda.
 #
 # Web: os testes rodam num container do Python com o código desta pasta
-# (montado só para leitura) e um PostgreSQL temporário, numa rede própria.
-# Os dois são apagados no fim; a aplicação e o banco no ar não são tocados.
+# (montado só para leitura) e um PostgreSQL temporário, apagados no fim; a
+# aplicação e o banco no ar não são tocados. Nenhuma rede é criada: num
+# servidor compartilhado, as faixas de endereços do Docker podem estar
+# esgotadas ("all predefined address pools have been fully subnetted").
+# O banco roda sem rede (--network none), e o container dos testes entra no
+# espaço de rede dele e o encontra em 127.0.0.1. As bibliotecas são
+# instaladas antes, num container na rede padrão do Docker.
 # As bibliotecas ficam no volume trab02_2026_2_12621cbs200_testes_venv, para
 # a segunda vez ser rápida; para apagá-lo:
 #   docker volume rm trab02_2026_2_12621cbs200_testes_venv
@@ -43,21 +48,34 @@ testar_terminal() {
 }
 
 testar_web() {
-    REDE="${ID}_testes"
     BANCO="${ID}_testes_db"
+    INSTALAR="${ID}_testes_instalar"
     WEB="${ID}_testes_web"
     SENHA=somente-para-os-testes
     limpar() {
-        docker rm -f "$WEB" >/dev/null 2>&1 || true
+        docker rm -f "$INSTALAR" "$WEB" >/dev/null 2>&1 || true
         docker rm -f -v "$BANCO" >/dev/null 2>&1 || true
-        docker network rm "$REDE" >/dev/null 2>&1 || true
     }
     limpar
     trap limpar EXIT
     trap 'exit 130' INT TERM
     echo "== Testes da interface web, com um PostgreSQL temporário"
-    docker network create "$REDE" >/dev/null
-    docker run -d --name "$BANCO" --network "$REDE" \
+    # As versões do pytest e companhia são as do requirements-dev.txt.
+    EXTRAS=$(grep -E '^(pytest|pytest-django|pytest-cov|PyYAML)==' \
+        requirements-dev.txt | cut -d' ' -f1 | tr '\n' ' ')
+    echo "Instalando as bibliotecas (na primeira vez leva alguns minutos)..."
+    docker run --rm --name "$INSTALAR" \
+        --read-only --tmpfs /tmp --cap-drop ALL \
+        --security-opt no-new-privileges \
+        -v "$PWD:/src:ro" -w /src -v "${ID}_testes_venv:/venv" \
+        -e PIP_CACHE_DIR=/tmp/pip -e PYTHONDONTWRITEBYTECODE=1 \
+        python:3.12-slim sh -c "
+            set -e
+            [ -x /venv/bin/python ] || python -m venv /venv
+            /venv/bin/pip install -q --disable-pip-version-check \
+                --root-user-action=ignore -r requirements-web.txt $EXTRAS
+        "
+    docker run -d --name "$BANCO" --network none \
         -e POSTGRES_DB=sentinel -e POSTGRES_USER=sentinel \
         -e POSTGRES_PASSWORD="$SENHA" postgres:17-bookworm >/dev/null
     tentativa=0
@@ -69,27 +87,17 @@ testar_web() {
         fi
         sleep 1
     done
-    # As versões do pytest e companhia são as do requirements-dev.txt.
-    EXTRAS=$(grep -E '^(pytest|pytest-django|pytest-cov|PyYAML)==' \
-        requirements-dev.txt | cut -d' ' -f1 | tr '\n' ' ')
-    echo "Instalando as bibliotecas (na primeira vez leva alguns minutos)..."
-    docker run --rm $TTY --name "$WEB" --network "$REDE" \
+    docker run --rm $TTY --name "$WEB" --network "container:$BANCO" \
         --read-only --tmpfs /tmp --cap-drop ALL \
         --security-opt no-new-privileges \
         -v "$PWD:/src:ro" -w /src -v "${ID}_testes_venv:/venv" \
-        -e PIP_CACHE_DIR=/tmp/pip -e PYTHONDONTWRITEBYTECODE=1 \
-        -e COVERAGE_FILE=/tmp/.coverage \
+        -e PYTHONDONTWRITEBYTECODE=1 -e COVERAGE_FILE=/tmp/.coverage \
         -e DJANGO_DEBUG=1 \
         -e DJANGO_SECRET_KEY=somente-para-os-testes-0123456789-abcdefghijklmnopqrstuvwxyz \
-        -e POSTGRES_HOST="$BANCO" -e POSTGRES_DB=sentinel \
+        -e POSTGRES_HOST=127.0.0.1 -e POSTGRES_DB=sentinel \
         -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD="$SENHA" \
-        python:3.12-slim sh -c "
-            set -e
-            [ -x /venv/bin/python ] || python -m venv /venv
-            /venv/bin/pip install -q --disable-pip-version-check \
-                --root-user-action=ignore -r requirements-web.txt $EXTRAS
-            /venv/bin/pytest -p no:cacheprovider --cov=inventory --cov=academic
-        "
+        python:3.12-slim \
+        /venv/bin/pytest -p no:cacheprovider --cov=inventory --cov=academic
 }
 
 case "$QUAIS" in
