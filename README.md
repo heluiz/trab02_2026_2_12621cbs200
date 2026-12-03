@@ -17,6 +17,8 @@ mesmo modelo de risco:
 
 ## Sumário
 
+- [Apresentação](#apresentação): a demonstração passo a passo, com os comandos
+  para rodar no servidor a partir de qualquer computador da UFU
 - [Comandos](#comandos): tudo o que se executa, pronto para copiar e colar
 - [Interface web](#interface-web): o que tem e onde está a documentação
 - [Requisitos do Trabalho 2](#requisitos-do-trabalho-2)
@@ -35,6 +37,404 @@ mesmo modelo de risco:
 - [Fluxo de trabalho no Git](#fluxo-de-trabalho-no-git)
 - [Dados de exemplo](#dados-de-exemplo)
 
+## Apresentação
+
+Tudo o que se roda na apresentação, na ordem. Os comandos rodam **no servidor
+do docente**, a partir de qualquer computador na rede da UFU: basta o `ssh`,
+que já vem no Windows 10 e 11 (PowerShell ou Prompt de Comando), e nada é
+instalado no computador da sala. A versão web é só abrir
+**http://10.0.99.150:2200** no navegador. Sem a rede da UFU, use o
+[plano B no seu notebook](#plano-b-no-seu-notebook).
+
+| Quero mostrar | Onde |
+| --- | --- |
+| Entrar no servidor | [Passo 1](#1-entrar-no-servidor) |
+| O programa de terminal: as classes e as validações do Trabalho 1 | [Passo 2](#2-o-programa-de-terminal) |
+| O modelo de risco: verificação de I − A, riscos próprio e efetivo, cenário de 3 equipamentos e cenário singular | [Passo 3](#3-o-modelo-de-risco) |
+| Os dados em JSON, que voltam com os vínculos depois de sair e abrir de novo | [Passo 4](#4-os-dados-e-a-recarga) |
+| Os testes: 125 do terminal e 221 da web | [Passo 5](#5-os-testes) |
+| O container: há quanto tempo está no ar, saudável, sem root | [Passo 6](#6-o-container-e-as-24-horas) |
+| A versão web e a API | [Passo 7](#7-a-versão-web-e-a-api) |
+| Branches, merges, versões, plano de correção, busca de CVEs | [Para as perguntas](#para-as-perguntas) |
+| Tudo no meu notebook, sem o servidor | [Plano B](#plano-b-no-seu-notebook) |
+| Resolver um problema na hora | [Se algo der errado](#se-algo-der-errado) |
+
+### Antes da apresentação
+
+Na véspera, do seu computador (com a chave, `ssh ufu`), atualize a pasta do
+servidor, confira os containers e rode os testes uma vez:
+
+**Linux** (no servidor)
+
+```bash
+cd ~/trab02_2026_2_12621cbs200
+git pull
+git fetch --tags
+sh ops/servidor/verificar.sh
+sh ops/servidor/testar.sh
+```
+
+O `git pull` só traz os arquivos novos, como este README e o
+`ops/servidor/testar.sh`: os containers não são recriados e o tempo no ar
+continua contando. **Não rode o `subir.sh`**, que reconstrói as imagens e
+recria os containers. A primeira vez do `testar.sh` baixa as bibliotecas dos
+testes da web e leva alguns minutos; no dia, ele termina em cerca de dois
+minutos.
+
+Leve também:
+
+- a senha da sua conta no servidor: o computador da sala não tem a sua chave,
+  então o `ssh` pede a senha;
+- a senha da conta `admin` da web (esqueceu? veja
+  [6. Contas e senhas](#6-contas-e-senhas));
+- abertos no navegador: a web, o repositório no GitHub (abas **Actions** e
+  **Pull requests**) e este README, para copiar os comandos.
+
+Se `docker ps -a --filter name=heluiz` ainda mostrar o menu antigo de outubro
+(`heluiz-12621cbs200`), retire-o com os comandos da
+[seção 2](#2-versão-web-no-servidor) ou diga que é uma pendência.
+
+### Roteiro de demonstração
+
+Os números abaixo são os da base de exemplo sem alterações; um teste confere
+os principais (`test_roteiro_de_demonstracao_na_base_de_exemplo`). Os passos 2
+a 4 usam uma **cópia** do programa num container à parte, e o menu que está no
+ar há dias não é tocado; ele aparece só no passo 6. A demonstração tem até
+cinco minutos: ensaie com cronômetro e deixe para as perguntas o que não
+couber.
+
+#### 1. Entrar no servidor
+
+No computador da sala:
+
+**PowerShell**
+
+```powershell
+ssh 12621CBS200@10.0.99.150
+```
+
+Na primeira conexão daquele computador, o SSH mostra a impressão digital do
+servidor e pergunta se deve confiar nela: se for
+`SHA256:fBlR6gdx1SG+BOMn96iQnH3lTCASIODy4Wo1lEs5JsU`, responda `yes`. Depois,
+digite a senha (ela não aparece enquanto você digita). No seu notebook,
+`ssh ufu` entra sem senha. Já no servidor, entre na pasta do trabalho; todos
+os comandos dos passos seguintes rodam nela:
+
+**Linux**
+
+```bash
+cd ~/trab02_2026_2_12621cbs200
+```
+
+#### 2. O programa de terminal
+
+Abra a cópia do programa com a base de exemplo. Os dados dela ficam num volume
+próprio, `trab02_2026_2_12621cbs200_demo`, e duram até você apagá-lo:
+
+**Linux**
+
+```bash
+docker run --rm -it --name trab02_2026_2_12621cbs200_demo -e INVENTARIO_EM_CONTAINER= \
+  -v trab02_2026_2_12621cbs200_demo:/app/dados \
+  trab02_2026_2_12621cbs200_terminal:1.0 \
+  sh -c '[ -f dados/inventario.json ] || cp dados_exemplo/inventario_exemplo.json dados/inventario.json; exec python main.py'
+```
+
+É a mesma imagem do menu que está no ar. O `-e INVENTARIO_EM_CONTAINER=`
+(vazio) faz a cópia se comportar como o programa comum: a opção 0 sai na hora,
+sem os avisos do container de 24 horas. Depois do resultado de cada opção, o
+programa espera um Enter (`Enter para voltar ao menu...`); nas tabelas, esse
+último Enter fica subentendido. No menu:
+
+| Digite | O que aparece | O que mostra |
+| --- | --- | --- |
+| `2` | Os 76 equipamentos e o total | Cada equipamento é um objeto de uma das sete subclasses de `Equipamento`, e cada subclasse tem o seu fator de exposição (requisito 1) |
+| `1` e depois `PC_01` | `Hostname inválido: caractere(s) não permitido(s): '_'` | As validações do Trabalho 1 continuam, dentro das classes. `-PC01` e `123` também são recusados |
+| `voltar` | `Voltando ao menu. O que não foi gravado foi descartado.` | Nada foi gravado |
+
+#### 3. O modelo de risco
+
+Na mesma cópia:
+
+| Digite | O que aparece |
+| --- | --- |
+| `15` | A verificação de I − A antes de resolver: a maior soma de linha de A é 0,85, então I − A é estritamente diagonal dominante e invertível; `det(I - A) = 0,98`, número de condição 7,98, posto 76 de 76. As matrizes M (76 × 88) e A não cabem na tela; a verificação, sim |
+| `13` | O risco próprio e o efetivo de todos. No topo: `PERICIA-SRV01` (40,61), `DRPC-SRV01` (40,01) e `INTEL-SRV01` (37,61) |
+| `14` e `65` | A conta do `INTEL-SRV01`: `b = 1,5 x 19,6 = 29,40` e `x = b + A x = 29,40 + 8,21 = 37,61` |
+| `17` e Enter | O plano de correção: risco total 1348,06; em 1º, o firmware do roteador `DRPC-RT01`, de nota 7,5, que tira 164,12 do total porque quase toda a rede herda risco dele |
+| `0` | Sai |
+
+O cenário de 3 equipamentos, resolvido à mão em
+[Validação à mão](#validação-à-mão-cenário-de-3-equipamentos):
+
+**Linux**
+
+```bash
+docker run --rm -it --name trab02_2026_2_12621cbs200_cenario -e INVENTARIO_EM_CONTAINER= -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_3_equipamentos.json trab02_2026_2_12621cbs200_terminal:1.0
+```
+
+Opção `15` (M, v, F, b e A na tela), opção `13` (riscos efetivos 24, 18 e 16:
+`SERVIDOR-01`, `BANCO-01` e `ESTACAO-01`) e `0`. O cenário singular:
+
+**Linux**
+
+```bash
+docker run --rm -it --name trab02_2026_2_12621cbs200_cenario -e INVENTARIO_EM_CONTAINER= -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_singular.json trab02_2026_2_12621cbs200_terminal:1.0
+```
+
+Opção `13`: I − A não é invertível, o posto de I − A é 2 e o de `[I − A | b]`
+é 3, então, pelo teorema de Rouché-Capelli, o sistema não tem solução e nada é
+calculado. `0` sai. Nos dois cenários, só consulte: os arquivos ficam dentro
+da imagem e não aceitam gravação.
+
+#### 4. Os dados e a recarga
+
+Abra a cópia de novo (o mesmo comando do passo 2; a seta para cima percorre os
+comandos já usados), cadastre um equipamento e um vínculo, saia e abra outra
+vez:
+
+| Digite | O que aparece |
+| --- | --- |
+| `1`, `DEMO-PC01`, um responsável, uma lotação e uma descrição, o tipo `1`, Enter e Enter | `Equipamento cadastrado com o ID 77.` |
+| `11`, `77`, `65` e `0,3` | `Dependência registrada: DEMO-PC01 herda 0,3 do risco de INTEL-SRV01.` |
+| `0` | O programa termina; cada alteração já foi gravada no arquivo, na hora |
+| O comando do passo 2 de novo, depois `14` e `77` | O vínculo voltou: `x = b + A x = 0,00 + 11,28 = 11,28` (0,3 × 37,61, o risco efetivo do `INTEL-SRV01`) |
+
+O arquivo da cópia: um array JSON de objetos, um por equipamento, com as
+vulnerabilidades e as dependências dentro. O último objeto é o `DEMO-PC01`,
+com a dependência:
+
+**Linux**
+
+```bash
+docker run --rm -v trab02_2026_2_12621cbs200_demo:/app/dados trab02_2026_2_12621cbs200_terminal:1.0 python -m json.tool --no-ensure-ascii dados/inventario.json | tail -n 25
+```
+
+Para voltar a cópia à base de exemplo:
+`docker volume rm trab02_2026_2_12621cbs200_demo` (a próxima abertura copia a
+base de novo).
+
+#### 5. Os testes
+
+Os testes do programa de terminal e o autoteste do modelo de risco, dentro da
+imagem do menu, em uns 15 segundos:
+
+**Linux**
+
+```bash
+sh ops/servidor/testar.sh terminal
+```
+
+Termina com `Ran 125 tests` e `OK`. O autoteste do `risco.py` mostra o cenário
+de 3 equipamentos resolvido pelo NumPy (`x = [16. 24. 18.]`) e compara o
+NumPy, em 20 inventários aleatórios, com a série b + Ab + A²b + ... e, nos de
+até 6 equipamentos, com frações exatas: é a conferência independente da conta.
+Para rodar todos, com os 221 testes da web num PostgreSQL temporário (uns dois
+minutos; no fim, `221 passed` e a cobertura, 92%):
+
+**Linux**
+
+```bash
+sh ops/servidor/testar.sh
+```
+
+Nada do que está no ar é tocado: os containers de teste são apagados no fim.
+Nos cinco minutos, rode só o primeiro; o segundo cabe nas perguntas. Os mesmos
+testes rodam no GitHub a cada envio: aba **Actions** do repositório. Mais
+detalhes em [8. Testes](#8-testes).
+
+#### 6. O container e as 24 horas
+
+**Linux**
+
+```bash
+sh ops/servidor/verificar.sh
+tail -n 5 ~/uptime_trab02.log
+```
+
+O primeiro mostra os containers `Up` e `(healthy)`, a hora em que cada um
+ligou, os reinícios (0), a política `unless-stopped`, a resposta de `/health/`
+e o registro do monitor, que consulta a web a cada minuto. O segundo mostra as
+últimas linhas do registro de hora em hora que o próprio servidor grava, pelo
+`cron`. As provas de outubro (46 horas no ar) estão em
+[Provas das 24 horas](#provas-das-24-horas). A segurança dos containers:
+
+**Linux**
+
+```bash
+docker inspect -f '{{.Name}}: usuario {{.Config.User}} | so leitura {{.HostConfig.ReadonlyRootfs}} | capacidades retiradas {{.HostConfig.CapDrop}} | memoria {{.HostConfig.Memory}} bytes | reinicio {{.HostConfig.RestartPolicy.Name}}' trab02_2026_2_12621cbs200_terminal trab02_2026_2_12621cbs200
+docker exec trab02_2026_2_12621cbs200_terminal id
+```
+
+Usuário comum (`inventario`, UID 10001, e `sentinel` na web), sistema de
+arquivos só de leitura, todas as capacidades do Linux retiradas, memória
+limitada (256 MB no menu, 512 MB na web) e religamento automático. O menu que
+está no ar desde a implantação, com os dados do volume do servidor:
+
+**Linux**
+
+```bash
+docker attach trab02_2026_2_12621cbs200_terminal
+```
+
+Tecle Enter para o menu aparecer. Para sair sem parar o programa: **Ctrl+P** e
+depois **Ctrl+Q**. Neste menu não use a opção 0, o `sair` nem o Ctrl+C: o
+programa termina, o Docker o religa, e o tempo no ar recomeça. O que for
+alterado aqui fica gravado nos dados do servidor; para demonstrar à vontade,
+use a cópia do passo 2.
+
+#### 7. A versão web e a API
+
+No navegador: **http://10.0.99.150:2200** (Visão geral, Análise de risco e a
+ficha do `INTEL-SRV01`, com os mesmos números do terminal) e a documentação
+interativa da API em **http://10.0.99.150:2200/api/v1/docs/**. Mais em
+[Interface web](#interface-web) e [9. API e Postman](#9-api-e-postman).
+
+Para fechar: o que funciona, as limitações ([Limitações conhecidas](#limitações-conhecidas))
+e as pendências, se houver. Para sair do servidor: `exit`. Num computador que
+não é seu, apague em seguida o registro do servidor que o SSH guardou:
+`ssh-keygen -R 10.0.99.150`.
+
+### Para as perguntas
+
+Comandos no servidor, na pasta `~/trab02_2026_2_12621cbs200`; as opções do
+menu são na cópia do passo 2.
+
+| O que fazer | O que mostra |
+| --- | --- |
+| `git log --oneline --graph --first-parent main \| head -20` | Os merges na `main`, um por pull request; `git tag` mostra as versões `v1.0.0` e `v1.1.0`. No GitHub: aba **Pull requests**, filtro **Closed**, e **Releases** |
+| Opção `17`, depois `19` e Enter | O detalhe de uma correção: o BlueKeep do `INTEL-SRV01`, de nota 9,8, fica só em 19º (reduz 17,64), atrás de falhas de nota 7,5 de que quase toda a rede herda risco; a conta, a CVE explicada em português e o que a CISA manda fazer |
+| Opção `3`, item `7`, `CVE-2019-0708` | Onde está o BlueKeep: `DPLAN-PC02` e `INTEL-SRV01` (abertas) e `DP4-PC01` (em tratamento) |
+| Opção `3`, item `6`, `MikroTik` | A busca pela ficha técnica: os três roteadores das delegacias |
+| Opção `16`, item `1`, `remote desktop` | A busca na base de CVEs exploradas, sem internet: o BlueKeep em primeiro |
+| Opção `16`, item `3`, ID `3`; depois `voltar` | As 134 CVEs exploradas que combinam com a ficha do roteador da sede (Cisco, IOS). A primeira, CVE-2023-20198, tem `*`: já está registrada nele |
+| Opção `15` | M é 76 × 88, com posto 56 e núcleo de dimensão 32 (56 + 32 = 88 colunas); 17 colunas são nulas, de vulnerabilidades já corrigidas em todos os equipamentos |
+| Opção `12`, ID `28`, e Enter | As duas árvores do `PERICIA-PC01`, com as frações; o Enter no fim não remove nada |
+| Opção `8`, ID `65`, vulnerabilidade `80`, Enter cinco vezes e status `3`; depois a opção `14`, ID `65` | Com o BlueKeep corrigido, o risco efetivo do `INTEL-SRV01` cai de 37,61 para 22,91 (`x = b + A x = 14,70 + 8,21 = 22,91`) |
+| Opção `13`, depois do item anterior | A `INTEL-PC01`, que herda 0,2 do `INTEL-SRV01`, também cai: de 28,85 para 25,91 (0,2 × 14,70 = 2,94) |
+| `docker compose -f compose.servidor.yaml logs --no-log-prefix monitor \| tail -n 5` | As últimas verificações do monitor, uma por minuto |
+| `sudo ls -l /root/Heluiz.txt` | A prova de acesso de administrador pedida pelo docente: o arquivo pertence ao `root` (pede a senha) |
+| `docker volume rm trab02_2026_2_12621cbs200_demo` | Volta a cópia à base de exemplo |
+
+A API com um token, no servidor (o usuário e a senha são pedidos na hora e não
+ficam no histórico):
+
+**Linux**
+
+```bash
+BASE=http://127.0.0.1:2200
+PY="docker run --rm -i trab02_2026_2_12621cbs200_terminal:1.0 python"
+read -r -p "Usuario: " USUARIO; read -r -s -p "Senha: " SENHA; echo
+TOKEN=$(curl -s -X POST $BASE/api/v1/auth/token -H 'Content-Type: application/json' \
+  -d "{\"username\":\"$USUARIO\",\"password\":\"$SENHA\"}" | $PY -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+curl -s "$BASE/api/v1/assets?ordering=-risco&limit=3" -H "Authorization: Bearer $TOKEN" | $PY -m json.tool --no-ensure-ascii
+unset SENHA TOKEN
+```
+
+Mostra os três ativos de maior risco, com os mesmos números do terminal (o
+efetivo do `PERICIA-SRV01` é 40,607484, que o terminal mostra como 40,61). O
+JSON é lido pelo Python da imagem do menu, então o servidor não precisa ter
+Python instalado. Com o segundo fator ligado no administrador, use uma conta
+do grupo Analista.
+
+### Plano B: no seu notebook
+
+Sem a rede da UFU, tudo roda no notebook, no PowerShell, com o Python e o
+Docker Desktop (aberto). Ensaie antes: a primeira preparação baixa as
+bibliotecas e leva alguns minutos.
+
+Uma vez, para preparar:
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+git pull
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+Os testes do programa de terminal, o autoteste, o estilo e a cobertura:
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+.\.venv\Scripts\python.exe testes.py
+.\.venv\Scripts\python.exe risco.py
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m coverage run testes.py
+.\.venv\Scripts\python.exe -m coverage report --omit="inventory/*,academic/*,sentinel/*,ops/*,tests_web/*,manage.py"
+```
+
+Saem `Ran 125 tests` e `OK`, o autoteste com `OK - modelo de risco
+exercitado.`, `All checks passed!` e `TOTAL ... 90%`. O `--omit` deixa de fora
+a interface web, que tem os testes dela: sem ele, a conta mistura os dois e dá
+menos. Os testes da web, com um PostgreSQL temporário no Docker, terminam com
+`221 passed` e a cobertura (92%):
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+docker run -d --name sentinel-teste-db -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=teste -e POSTGRES_DB=sentinel -p 127.0.0.1:5433:5432 postgres:17-bookworm
+Start-Sleep -Seconds 10
+$env:DJANGO_DEBUG = "1"
+$env:DJANGO_SECRET_KEY = "somente-para-testes-locais-0123456789-abcdefghijklmnop"
+$env:POSTGRES_USER = "sentinel"
+$env:POSTGRES_PASSWORD = "teste"
+$env:POSTGRES_HOST = "127.0.0.1"
+$env:POSTGRES_PORT = "5433"
+.\.venv\Scripts\python.exe -m pytest --cov=inventory --cov=academic
+docker rm -f -v sentinel-teste-db
+```
+
+O programa de terminal com uma cópia da base de exemplo (os passos 2 a 4
+valem iguais; para "abrir de novo", rode o último comando outra vez):
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+New-Item -ItemType Directory -Force dados | Out-Null
+Copy-Item dados_exemplo\inventario_exemplo.json dados\inventario.json
+.\.venv\Scripts\python.exe main.py
+```
+
+Os dois cenários (aqui os arquivos aceitam gravação: só consulte, ou desfaça
+depois com `git restore dados_exemplo`):
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+$env:INVENTARIO_DADOS = "dados_exemplo\cenario_3_equipamentos.json"
+.\.venv\Scripts\python.exe main.py
+$env:INVENTARIO_DADOS = "dados_exemplo\cenario_singular.json"
+.\.venv\Scripts\python.exe main.py
+Remove-Item Env:INVENTARIO_DADOS
+```
+
+O menu em container no notebook está em [7. Programa de terminal](#7-programa-de-terminal),
+e a versão web, em [1. Versão web no Windows](#1-versão-web-no-windows).
+
+### Se algo der errado
+
+| Sintoma | O que fazer |
+| --- | --- |
+| `ssh: connect to host 10.0.99.150 port 22: Connection timed out` | O computador não está na rede da UFU: troque de rede ou use o [plano B](#plano-b-no-seu-notebook) |
+| `Permission denied, please try again.` no `ssh` | Senha errada; digite de novo (ela não aparece) |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | Não continue: veja [Problemas comuns](#problemas-comuns) |
+| `permission denied while trying to connect to the Docker daemon socket` | A sessão não tem o grupo `docker`: rode `newgrp docker` e repita, ou ponha `sudo` antes do comando |
+| `the input device is not a TTY` | O comando foi passado direto no `ssh`, sem terminal: entre no servidor primeiro (passo 1) e rode o comando lá dentro, ou use `ssh -t` |
+| Ctrl+P e Ctrl+Q não saem do menu | No terminal do VS Code o Ctrl+P não chega ao Docker: use o PowerShell ou o Windows Terminal |
+| `The container name "/trab02_2026_2_12621cbs200_demo" is already in use` (ou `_cenario`) | Ficou uma cópia aberta, por exemplo depois de a conexão cair: `docker rm -f trab02_2026_2_12621cbs200_demo` (ou `_cenario`) e abra de novo; os dados da cópia ficam no volume |
+| Saí do menu no ar pela opção 0 ou com Ctrl+C | O Docker religa o container sozinho (`restart: unless-stopped`), mas o tempo no ar recomeça; `sh ops/servidor/verificar.sh` mostra. Diga o que aconteceu: as provas das 24 horas continuam valendo |
+| O `testar.sh` parado em `Instalando as bibliotecas` | Na primeira vez ele baixa as bibliotecas; espere. Rode-o na véspera para isso não acontecer na hora |
+| `tail: cannot open` com `uptime_trab02.log` | O registro de hora em hora do menu novo ainda não foi ligado: veja os comandos do `crontab` na [seção 2](#2-versão-web-no-servidor); até lá, o `verificar.sh` e o monitor mostram o tempo no ar |
+| `Unable to find image 'trab02_2026_2_12621cbs200_terminal:1.0'` | A imagem sumiu do servidor: `docker compose -f compose.servidor.yaml build terminal` a reconstrói sem mexer no container que está no ar |
+| Esqueci a senha do `admin` da web | `docker compose -f compose.servidor.yaml exec app python manage.py changepassword admin` |
+
 ## Comandos
 
 Cada bloco é para copiar e colar inteiro, na ordem. Os blocos marcados
@@ -43,6 +443,7 @@ Cada bloco é para copiar e colar inteiro, na ordem. Os blocos marcados
 
 | Quero... | Seção |
 | --- | --- |
+| Apresentar o trabalho (os comandos na ordem do roteiro) | [Apresentação](#apresentação) |
 | Abrir a versão web no meu computador | [1. Versão web no Windows](#1-versão-web-no-windows) |
 | Colocar a versão web no servidor do docente | [2. Versão web no servidor](#2-versão-web-no-servidor) |
 | Comprovar as 24 horas no ar | [3. Comprovar as 24 horas](#3-comprovar-as-24-horas) |
@@ -50,7 +451,7 @@ Cada bloco é para copiar e colar inteiro, na ordem. Os blocos marcados
 | Ver a situação, o log, parar e religar | [5. Situação, log, parar e religar](#5-situação-log-parar-e-religar) |
 | Criar contas, trocar senha, desbloquear | [6. Contas e senhas](#6-contas-e-senhas) |
 | Abrir o programa de terminal | [7. Programa de terminal](#7-programa-de-terminal) |
-| Rodar os testes | [8. Testes](#8-testes) |
+| Rodar os testes (no servidor, no Windows ou no Linux) | [8. Testes](#8-testes) |
 | Testar a API (Swagger, token, Postman) | [9. API e Postman](#9-api-e-postman) |
 | Fazer e restaurar backup | [10. Backup e restauração](#10-backup-e-restauração) |
 | Enviar mudanças para o GitHub | [11. Enviar mudanças para o GitHub](#11-enviar-mudanças-para-o-github) |
@@ -367,7 +768,42 @@ Mais opções (Linux, comando único, detalhes do container) em
 ### 8. Testes
 
 Os testes rodam sozinhos no GitHub a cada envio (aba **Actions** do
-repositório). Para rodar no seu computador, com o Python e o Docker:
+repositório). São 125 testes do programa de terminal e 221 da interface web.
+
+**No servidor do docente**, sem instalar nada e sem mexer no que está no ar:
+
+**Linux**
+
+```bash
+cd ~/trab02_2026_2_12621cbs200
+sh ops/servidor/testar.sh            # todos: terminal e web (uns dois minutos)
+sh ops/servidor/testar.sh terminal   # só o terminal e o autoteste do modelo (segundos)
+sh ops/servidor/testar.sh web        # só a web
+```
+
+Os testes do terminal e o autoteste do `risco.py` rodam dentro da própria
+imagem do menu (`trab02_2026_2_12621cbs200_terminal:1.0`), num container à
+parte, só de leitura e apagado no fim. É o mesmo que:
+
+**Linux**
+
+```bash
+docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -e INVENTARIO_EM_CONTAINER= trab02_2026_2_12621cbs200_terminal:1.0 python testes.py
+docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges trab02_2026_2_12621cbs200_terminal:1.0 python risco.py
+```
+
+O `-e INVENTARIO_EM_CONTAINER=` vazio desliga o modo container da imagem: os
+testes simulam o teclado e conferem o programa comum, e os que testam o modo
+container ligam a variável eles mesmos. Sem ele, dezenas de testes falham: no
+modo container, a opção 0 pede confirmação, e o teclado simulado fica sem
+respostas. Os testes da web rodam num container
+do Python com o código da pasta (só leitura) e um PostgreSQL temporário, numa
+rede própria (`trab02_2026_2_12621cbs200_testes`), apagados no fim. As
+bibliotecas ficam no volume `trab02_2026_2_12621cbs200_testes_venv`, para a
+segunda vez ser rápida; `docker volume rm trab02_2026_2_12621cbs200_testes_venv`
+o apaga.
+
+**No seu computador**, com o Python e o Docker:
 
 **PowerShell**
 
@@ -376,15 +812,31 @@ cd C:\Projetos\SENTINEL
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe testes.py
+.\.venv\Scripts\python.exe risco.py
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m mypy
 .\.venv\Scripts\python.exe -m bandit -q -c .bandit.yaml -r .
 .\.venv\Scripts\openapi-spec-validator.exe docs\web\openapi.yaml
 ```
 
-`mypy` confere os tipos do domínio (configuração em `mypy.ini`); `bandit`
-procura falhas de segurança no código (`.bandit.yaml`); o último confere o
-contrato da API. Os laboratórios da Sprint 5 (rodam sozinhos, em memória):
+As duas primeiras linhas preparam o ambiente virtual (`.venv`) e só precisam
+rodar uma vez. `mypy` confere os tipos do domínio (configuração em
+`mypy.ini`); `bandit` procura falhas de segurança no código (`.bandit.yaml`);
+o último confere o contrato da API. A cobertura dos testes do programa de
+terminal (90%):
+
+**PowerShell**
+
+```powershell
+cd C:\Projetos\SENTINEL
+.\.venv\Scripts\python.exe -m coverage run testes.py
+.\.venv\Scripts\python.exe -m coverage report --omit="inventory/*,academic/*,sentinel/*,ops/*,tests_web/*,manage.py"
+```
+
+O `--omit` deixa de fora a interface web, que é medida pelos testes dela (a
+configuração do `.coveragerc` mede a pasta inteira; sem o `--omit`, a conta
+soma as linhas da web que o `testes.py` não executa e dá 54%). Os
+laboratórios da Sprint 5 (rodam sozinhos, em memória):
 
 **PowerShell**
 
@@ -395,7 +847,8 @@ contrato da API. Os laboratórios da Sprint 5 (rodam sozinhos, em memória):
 ```
 
 Os testes da interface web precisam de um PostgreSQL. Este bloco cria um
-temporário no Docker, roda os testes e apaga o banco no fim:
+temporário no Docker (o Docker Desktop precisa estar aberto), roda os testes e
+apaga o banco no fim; termina com `221 passed` e a cobertura (92%):
 
 **PowerShell**
 
@@ -410,8 +863,11 @@ $env:POSTGRES_PASSWORD = "teste"
 $env:POSTGRES_HOST = "127.0.0.1"
 $env:POSTGRES_PORT = "5433"
 .\.venv\Scripts\python.exe -m pytest --cov=inventory --cov=academic
-docker rm -f sentinel-teste-db
+docker rm -f -v sentinel-teste-db
 ```
+
+O `-v` do último comando apaga também o volume em que o PostgreSQL gravou os
+dados de teste; sem ele, cada execução deixaria um volume esquecido no Docker.
 
 No Linux:
 
@@ -421,15 +877,18 @@ No Linux:
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python testes.py
+.venv/bin/python risco.py
 .venv/bin/ruff check .
 .venv/bin/mypy
 .venv/bin/bandit -q -c .bandit.yaml -r .
+.venv/bin/coverage run testes.py
+.venv/bin/coverage report --omit="inventory/*,academic/*,sentinel/*,ops/*,tests_web/*,manage.py"
 docker run -d --name sentinel-teste-db -e POSTGRES_USER=sentinel -e POSTGRES_PASSWORD=teste -e POSTGRES_DB=sentinel -p 127.0.0.1:5433:5432 postgres:17-bookworm
 sleep 10
 DJANGO_DEBUG=1 DJANGO_SECRET_KEY=somente-para-testes-locais-0123456789-abcdefghijklmnop \
 POSTGRES_USER=sentinel POSTGRES_PASSWORD=teste POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5433 \
 .venv/bin/pytest --cov=inventory --cov=academic
-docker rm -f sentinel-teste-db
+docker rm -f -v sentinel-teste-db
 ```
 
 Medições dos algoritmos e do modelo de risco (gera a tabela de
@@ -566,7 +1025,7 @@ para correção e `docs/` para documentação.
 | Sintoma | O que fazer |
 | --- | --- |
 | `Docker nao esta pronto` ou `error during connect` | Abra o Docker Desktop e espere terminar de iniciar; rode de novo |
-| `port is already allocated` no servidor | Troque a porta (seção 2) |
+| `port is already allocated` no servidor | Outra pessoa está usando a sua porta (2200): avise o docente, em vez de trocar de porta (seção 2) |
 | `A porta 8000 ja esta ocupada` no Windows | Feche o programa que usa a porta 8000 e rode de novo |
 | Esqueci a senha | `changepassword` (seção 6) |
 | `Conta bloqueada` depois de errar a senha | `axes_reset` (seção 6) ou espere 15 minutos |
@@ -1172,8 +1631,9 @@ no macOS, no terminal):
 ssh ufu                                            # entra no servidor; exit sai
 ssh ufu docker ps --filter name=trab02_2026_2_12621cbs200_terminal  # o container está no ar?
 ssh ufu "date; docker inspect -f '{{.State.StartedAt}}' trab02_2026_2_12621cbs200_terminal"
-ssh ufu tail -n 5 uptime_inventario.log            # as últimas horas do registro
-scp ufu:uptime_inventario.log .                    # traz uma cópia do registro
+ssh ufu tail -n 5 uptime_trab02.log                # as últimas horas do registro do menu atual
+ssh ufu tail -n 5 uptime_inventario.log            # o registro do menu de outubro
+scp ufu:uptime_inventario.log .                    # traz uma cópia do registro de outubro
 ssh -t ufu docker attach trab02_2026_2_12621cbs200_terminal         # abre o menu do programa
 ```
 
@@ -1421,7 +1881,7 @@ git ls-remote https://github.com/heluiz/trab02_2026_2_12621cbs200.git HEAD
 **4. Baixar o código e construir a imagem.**
 
 ```
-git clone https://github.com/heluiz/trab02_2026_2_12621cbs200.git
+git clone https://github.com/heluiz/trab02_2026_2_12621cbs200.git Ciberseguranca_T2
 cd Ciberseguranca_T2
 git log -1 --oneline
 docker build -t inventario-heluiz:1.0 .
@@ -2904,18 +3364,22 @@ cada uma foi aplicada e os desvios escolhidos de propósito.
 
 ## Testes
 
-Os comandos para rodar tudo estão em [Comandos 8](#8-testes). A interface web
-tem mais 132 testes com pytest e PostgreSQL real (análise de risco com banco e
-com memória, cenário singular, filtros, permissões, CSRF, API com PUT e PATCH,
-concorrência, preparação da instalação e os algoritmos), com 90% de cobertura
-de `inventory` e `academic`; o que foi verificado está em
-[VALIDACAO.md](docs/web/VALIDACAO.md). Os testes do programa de terminal:
+Os comandos para rodar tudo, no servidor, no Windows e no Linux, estão em
+[Comandos 8](#8-testes); os blocos abaixo são do Windows e usam o ambiente
+virtual (`.venv`) criado lá. A interface web tem mais 221 testes com pytest e
+PostgreSQL real (análise de risco com banco e com memória, cenário singular,
+filtros, permissões, CSRF, API com PUT e PATCH, concorrência, preparação da
+instalação e os algoritmos), com 92% de cobertura de `inventory` e
+`academic`; o que foi verificado está em [VALIDACAO.md](docs/web/VALIDACAO.md).
+Os testes do programa de terminal:
 
-```
-python testes.py
+**PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe testes.py
 ```
 
-São 115 testes, só com a biblioteca padrão: o programa inteiro rodando por
+São 125 testes, só com a biblioteca padrão: o programa inteiro rodando por
 dentro com o teclado simulado (do cadastro ao risco, incluindo o cenário de 3
 equipamentos), o plano de correção (os pesos e as reduções do cenário, os da
 conta à mão, e, na base de exemplo, cada redução do topo conferida corrigindo
@@ -2948,30 +3412,35 @@ usa quando a saída vai para um arquivo ou para outro programa. Nada toca em
 temporárias.
 
 Os mesmos testes rodam no pytest, que entende os testes escritos com o
-unittest:
+unittest. O `-p no:django` deixa de fora o plugin da interface web, que
+carregaria a configuração do Django (e ela exige a `DJANGO_SECRET_KEY`):
 
-```
-pip install pytest
-python -m pytest testes.py
+**PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -p no:django testes.py
 ```
 
-Cobertura, com o coverage.py (configurado em `.coveragerc`): os testes passam
-por 89% das linhas do programa, sem contar os autotestes dos módulos, que rodam
-em outro processo.
+Cobertura, com o coverage.py: os testes passam por 90% das linhas do programa
+de terminal, sem contar os autotestes dos módulos, que rodam em outro
+processo. O `.coveragerc` mede a pasta inteira, então o relatório deixa a
+interface web de fora com o `--omit` (ela tem a cobertura dela, acima):
 
-```
-pip install coverage
-coverage run testes.py
-coverage report
+**PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m coverage run testes.py
+.\.venv\Scripts\python.exe -m coverage report --omit="inventory/*,academic/*,sentinel/*,ops/*,tests_web/*,manage.py"
 ```
 
 Estilo: o Ruff confere a PEP 8 (79 colunas no código e 72 em comentários e
 docstrings, como a PEP pede) e a PEP 257 (docstrings), com a configuração em
 `ruff.toml`, e não aponta nada:
 
-```
-pip install ruff
-ruff check .
+**PowerShell**
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check .
 ```
 
 A regra D401, que pede a primeira linha da docstring como uma ordem, fica
@@ -3127,62 +3596,25 @@ antes: `docker cp trab02_2026_2_12621cbs200_terminal:/app/dados/inventario.json 
 Os testes conferem a base: as fichas, o padrão dos números de série e de
 patrimônio e as CVEs, iguais às da base de CVEs que vem com o programa.
 
-### Roteiro de demonstração
+### Cenários pequenos
 
-A apresentação tem cinco minutos, com o programa rodando no seu computador, e
-mostra o que funciona com base nos requisitos do Trabalho 2. Antes, ponha a
-base de exemplo no volume, como acima, e ligue o container. Os números são os
-da base de exemplo sem alterações; um teste confere os principais
+O roteiro da apresentação, com os comandos e os números de cada passo, está em
+[Apresentação](#apresentação). Os números são os da base de exemplo sem
+alterações, e um teste confere os principais
 (`test_roteiro_de_demonstracao_na_base_de_exemplo`).
 
-**Em cinco minutos**, um passo para cada requisito, com o modelo de risco em
-mais detalhe:
-
-| # | O que fazer | O que mostrar | Requisito |
-| --- | --- | --- | --- |
-| 1 | `docker ps` | O container `trab02_2026_2_12621cbs200_terminal` no ar (`Up`) e saudável (`(healthy)`). No servidor do docente, do computador com a chave e na rede da universidade: `ssh ufu docker ps --filter name=heluiz-12621cbs200`, em que o `Up` mostra há quanto tempo (as provas das 24 horas estão em [Provas das 24 horas](#provas-das-24-horas)) | 3 |
-| 2 | `docker attach trab02_2026_2_12621cbs200_terminal` e Enter | A tela de abertura e "Base carregada: 76 equipamento(s), 88 vulnerabilidade(s).", lida do arquivo JSON | 2 |
-| 3 | Opção 7, ID `65` | O `INTEL-SRV01`: um objeto da subclasse `Servidor`, com o fator de exposição dela (1,5), a ficha técnica (Dell PowerEdge R430, Windows Server 2008 R2) e as três vulnerabilidades, uma delas o BlueKeep, aberto | 1 |
-| 4 | Opção 13 | A verificação de `I − A` antes da conta (diagonal dominante, determinante 0,98, número de condição 7,98, posto 76) e o risco próprio e o efetivo de todos: no topo, `PERICIA-SRV01` (40,61), `DRPC-SRV01` (40,01) e `INTEL-SRV01` (37,61) | 4 |
-| 5 | Opção 14, ID `65` | A conta do `INTEL-SRV01`: b = 1,5 × 19,6 = 29,40; herdado de quem ele depende, 8,21; x = 29,40 + 8,21 = 37,61 | 4 |
-| 6 | Opção 8, ID `65`, vulnerabilidade `80`, Enter cinco vezes e status `3`; depois a opção 14, ID `65` | Com o BlueKeep corrigido, o risco efetivo do `INTEL-SRV01` cai de 37,61 para 22,91 | 4 |
-| 7 | Ctrl+P e Ctrl+Q; depois o comando do cenário singular (abaixo) e a opção 13 | A recusa: `I − A` não é invertível, o sistema não tem solução (teorema de Rouché-Capelli), e nada é calculado | 4 |
-| 8 | `dados_exemplo/inventario_exemplo.json`, aberto no editor | O arquivo de dados: um array JSON de objetos, um por equipamento, com as dependências (a matriz A) no mesmo arquivo | 2 |
-
-**Para as perguntas**, que vêm depois, sobre o código e o modelo de risco:
-
-| O que fazer | O que mostrar |
-| --- | --- |
-| Opção 13, depois do passo 6 | O risco efetivo da `INTEL-PC01`, que herda 0,2 do `INTEL-SRV01`, também cai: de 28,85 para 25,91 (0,2 × 14,70 = 2,94) |
-| Opção 15 | M é 76 × 88, com posto 56 e núcleo de dimensão 32; 17 colunas nulas. As matrizes não cabem na tela, mas a verificação de `I − A`, sim |
-| O comando do cenário de 3 equipamentos (abaixo) e as opções 15, 13 e 14 | M, v, F, b e A na tela e os riscos efetivos 16, 24 e 18, a conta da [validação à mão](#validação-à-mão-cenário-de-3-equipamentos) |
-| Opção 3, item 7, `CVE-2019-0708` | Onde está uma falha quando ela sai no noticiário: `DPLAN-PC02` e `INTEL-SRV01` (abertas) e `DP4-PC01` (em tratamento) |
-| Opção 3, item 6, `MikroTik` | A busca pela ficha técnica: os três roteadores das delegacias, com a ficha de cada um. Os dois no RouterOS 6.40.5 são os que ainda têm a falha do Winbox |
-| Opção 16, item 3, ID `3` | As CVEs exploradas que combinam com a ficha do roteador da sede (Cisco, IOS XE). A primeira, CVE-2023-20198, tem `*`: já está registrada nele. Para voltar ao menu, escolha uma e responda `n` |
-| Opção 16, item 1, `remote desktop` | A busca na base de CVEs, sem internet: o BlueKeep em primeiro |
-| Opção 12, ID `28`, e Enter | As duas árvores do `PERICIA-PC01`: quem depende dele e do que ele depende, com as frações. O Enter no fim não remove nada |
-| Opção 17, depois do passo 6; depois `29` e Enter | O plano de correção: na frente, as duas falhas de nota 7,5 do roteador da sede (164,12 cada; juntas, 24,7% do risco total de 1330,42), porque 73 equipamentos herdam risco dele; o BlueKeep, de nota 9,8, só em 29º, na `DPLAN-PC02` (9,80), porque ninguém herda risco dela. O `29` mostra a conta, a CVE explicada em português e o que a CISA manda fazer |
-| `python testes.py` e a aba Actions do GitHub | Os 115 testes e a verificação automática a cada push |
-| `ssh ufu tail -n 5 uptime_inventario.log`, na rede da universidade | As últimas linhas do registro de hora em hora que o servidor grava sozinho: a hora, o tempo no ar e o `(healthy)` |
-| `ssh -t ufu sudo ls -l /root/Heluiz.txt`, na rede da universidade | A prova de acesso administrativo pedida pelo docente: o arquivo pertence ao `root` |
-
-Para as perguntas sobre o código, a tabela de
-[Requisitos do Trabalho 2](#requisitos-do-trabalho-2) diz onde está cada
-requisito, a de [Estrutura](#estrutura), o que cada arquivo faz, e a seção
-[Orientação a objetos](#orientação-a-objetos), onde estão os pilares e os
-métodos especiais.
-
-Os dois cenários pequenos vêm com a imagem e rodam num container à parte,
-apagado quando o programa termina (`--rm`), sem mexer no `trab02_2026_2_12621cbs200_terminal`, que
-continua rodando:
+Os dois cenários pequenos estão em `dados_exemplo/` e vêm também dentro da
+imagem do menu. Rodam num container à parte, apagado quando o programa termina
+(`--rm`), sem mexer no `trab02_2026_2_12621cbs200_terminal`, que continua
+rodando:
 
 ```
-docker run --rm -it -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_singular.json trab02_2026_2_12621cbs200_terminal:1.0
-docker run --rm -it -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_3_equipamentos.json trab02_2026_2_12621cbs200_terminal:1.0
+docker run --rm -it --name trab02_2026_2_12621cbs200_cenario -e INVENTARIO_EM_CONTAINER= -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_singular.json trab02_2026_2_12621cbs200_terminal:1.0
+docker run --rm -it --name trab02_2026_2_12621cbs200_cenario -e INVENTARIO_EM_CONTAINER= -e INVENTARIO_DADOS=/app/dados_exemplo/cenario_3_equipamentos.json trab02_2026_2_12621cbs200_terminal:1.0
 ```
 
-O passo 6 grava no volume. Para voltar à base de exemplo depois, copie-a de
-novo, como acima.
+O `-e INVENTARIO_EM_CONTAINER=` vazio faz o programa se comportar como fora do
+container: a opção 0 sai na hora, sem pedir confirmação.
 
 `dados_exemplo/cenario_3_equipamentos.json` é o cenário resolvido à mão em
 [Validação à mão](#validação-à-mão-cenário-de-3-equipamentos).
